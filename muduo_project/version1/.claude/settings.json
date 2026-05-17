@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la *.pem)",
+      "Bash(openssl version:*)",
+      "Bash(openssl req:*)",
+      "Bash(g++ -std=c++11 -o https_server main.cc -lssl -lcrypto -pthread)",
+      "Read(//usr/**)",
+      "Bash(dpkg -L libssl-dev)",
+      "Bash(apt-get update:*)",
+      "Bash(apt-get install:*)",
+      "Bash(make https_server)",
+      "Bash(curl -k -v https://localhost:8443/hello)",
+      "Bash(pkill -f https_server)",
+      "Bash(awk 'NR>=754 && NR<=755' /home/summer/桌面/demo/muduo_project/version1/total_server.hpp)",
+      "Bash(make clean *)",
+      "Bash(timeout 5 ./https_server)",
+      "Bash(curl -s http://localhost:8085/hello)",
+      "Bash(kill -SIGINT %1)",
+      "Bash(wait %1)",
+      "Bash(echo \"EXIT CODE: $?\")",
+      "Bash(timeout 8 ./https_server)",
+      "Bash(kill %1)",
+      "Bash(cat)",
+      "Bash(timeout 8 ./https_server /tmp/test_limit.conf)",
+      "Bash(curl -s --max-time 5 \"http://localhost:8086/hello\")",
+      "Bash(curl -s --max-time 2 \"http://localhost:8086/hello\")",
+      "Bash(wait)",
+      "Bash(ldconfig -p)",
+      "Bash(python3 /tmp/handlewrite_patch.py)"
+    ]
+  }
+}
