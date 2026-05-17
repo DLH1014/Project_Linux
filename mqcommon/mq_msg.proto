@@ -1,0 +1,60 @@
+syntax = "proto3";
+package bitmq;
+
+enum ExchangeType {
+    UNKNOWTYPE = 0;
+    DIRECT = 1;
+    FANOUT = 2;
+    TOPIC = 3;
+};
+
+enum DeliveryMode {
+    UNKNOWMODE = 0;
+    UNDURABLE = 1;
+    DURABLE = 2;
+};
+
+enum DeadLetterReason {
+    UNKNOWN_REASON = 0;
+    TTL_EXPIRED = 1;          // TTL过期
+    REJECTED = 2;             // 消费者显式拒绝
+    MAX_RETRIES_EXCEEDED = 3; // 达到最大重试次数
+};
+
+message BasicProperties{
+    string id = 1;
+    DeliveryMode delivery_mode = 2;
+    string routing_key = 3;
+
+    // TTL相关字段（单位：毫秒）
+    optional uint32 ttl = 4;
+    optional uint64 timestamp = 5; // 消息创建时间戳
+
+    // 死信相关字段
+    optional string dead_letter_exchange = 6;
+    optional string dead_letter_routing_key = 7;
+    optional DeadLetterReason dead_letter_reason = 8;
+    optional string original_exchange = 9;      // 原始交换机
+    optional string original_routing_key = 10;  // 原始路由键
+
+    // 重试机制字段
+    optional uint32 retry_count = 11;    // 当前重试次数
+    optional uint32 max_retries = 12;    // 最大重试次数（默认：5）
+
+    // 重投标记
+    optional bool redelivered = 14; // 是否为重投消息
+
+    // 扩展字段（用于存储自定义属性）
+    map<string, string> headers = 13;
+};
+
+message Message {
+    message Payload {
+        BasicProperties properties = 1;
+        string body = 2;
+        string valid = 3;
+    };
+    Payload payload = 1;
+    uint32 offset = 2;
+    uint32 length = 3;
+};

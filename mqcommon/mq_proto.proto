@@ -1,0 +1,126 @@
+syntax = "proto3";
+package bitmq;
+
+import "mq_msg.proto";
+
+//信道的打开与关闭
+message openChannelRequest{
+    string rid = 1;
+    string cid = 2;
+};
+message closeChannelRequest{
+    string rid = 1;
+    string cid = 2;
+};
+//交换机的声明与删除
+message declareExchangeRequest{
+    string rid = 1;
+    string cid = 2;
+    string exchange_name = 3;
+    ExchangeType exchange_type = 4;
+    bool durable = 5;
+    bool auto_delete = 6;
+    map<string, string> args = 7;
+};
+message deleteExchangeRequest{
+    string rid = 1;
+    string cid = 2;
+    string exchange_name = 3;
+};
+//队列的声明与删除
+message declareQueueRequest{
+    string rid = 1;
+    string cid = 2;
+    string queue_name = 3;
+    bool exclusive = 4;
+    bool durable = 5;
+    bool auto_delete = 6;
+    map<string, string> args = 7;
+};
+message deleteQueueRequest{
+    string rid = 1;
+    string cid = 2;
+    string queue_name = 3;
+};
+//队列的绑定与解除绑定
+message queueBindRequest{
+    string rid = 1;
+    string cid = 2;
+    string exchange_name = 3;
+    string queue_name = 4;
+    string binding_key = 5;
+};
+message queueUnBindRequest{
+    string rid = 1;
+    string cid = 2;
+    string exchange_name = 3;
+    string queue_name = 4;
+};
+//消息的发布
+message basicPublishRequest {
+    string rid = 1;
+    string cid = 2;
+    string exchange_name = 3;
+    string body = 4;
+    BasicProperties properties = 5;
+    uint32 delivery_tag = 6;  // 单调递增的发布序号，用于 publisher confirm
+};
+//消息的确认
+message basicAckRequest {
+    string rid = 1;
+    string cid = 2;
+    string queue_name = 3;
+    string message_id = 4;
+};
+//队列的订阅
+message basicConsumeRequest {
+    string rid = 1;
+    string cid = 2;
+    string consumer_tag  =3;
+    string queue_name = 4;
+    bool auto_ack = 5;
+};
+//订阅的取消
+message basicCancelRequest {
+    string rid = 1;
+    string cid = 2;
+    string consumer_tag = 3;
+    string queue_name = 4;
+};
+//消息的推送
+message basicConsumeResponse {
+    string cid = 1;
+    string consumer_tag = 2;
+    string body = 3;
+    BasicProperties properties = 4;
+};
+//消息拒绝请求
+message basicRejectRequest {
+    string rid = 1;
+    string cid = 2;
+    string queue_name = 3;
+    string message_id = 4;
+    bool requeue = 5;  // true:重新入队 false:进入死信
+    string reason = 6; // 拒绝原因（可选）
+}
+
+//通用响应
+message basicCommonResponse {
+    string rid = 1;
+    string cid = 2;
+    bool ok = 3;
+}
+
+//启用 publisher confirm 机制
+message basicConfirmSelectRequest {
+    string rid = 1;
+    string cid = 2;
+}
+
+//publisher confirm 响应
+message basicConfirmResponse {
+    string cid = 1;
+    uint32 delivery_tag = 2;
+    bool multiple = 3;    // true 表示 delivery_tag 之前的所有消息均已确认
+    bool ack = 4;         // true=确认, false=拒绝(nack)
+}

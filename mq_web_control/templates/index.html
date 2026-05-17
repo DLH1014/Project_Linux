@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BitMQ 控制界面</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #333; }
+.header { background: #1a1a2e; color: white; padding: 16px 24px; display: flex; align-items: center; gap: 16px; }
+.header h1 { font-size: 20px; }
+.container { max-width: 1200px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card-full { grid-column: 1 / -1; }
+.card h2 { font-size: 16px; margin-bottom: 16px; color: #1a1a2e; border-bottom: 2px solid #eee; padding-bottom: 8px; }
+.form-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.form-row label { width: 100%; font-size: 13px; color: #666; margin-bottom: 2px; }
+input, select { flex: 1; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; min-width: 0; }
+input:focus, select:focus { outline: none; border-color: #4a90d9; }
+textarea { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; min-height: 80px; resize: vertical; font-family: inherit; }
+textarea:focus { outline: none; border-color: #4a90d9; }
+.btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+.btn-primary { background: #4a90d9; color: white; }
+.btn-primary:hover { background: #357abd; }
+.btn-success { background: #52c41a; color: white; }
+.btn-success:hover { background: #45a818; }
+.btn-danger { background: #ff4d4f; color: white; }
+.btn-danger:hover { background: #d9363e; }
+.btn-warning { background: #faad14; color: white; }
+.btn-warning:hover { background: #d9990f; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.status-bar { display: flex; align-items: center; gap: 8px; padding: 8px; margin-bottom: 12px; }
+.status-dot { width: 10px; height: 10px; border-radius: 50%; }
+.status-dot.online { background: #52c41a; }
+.status-dot.offline { background: #ff4d4f; }
+.msg-list { max-height: 300px; overflow-y: auto; }
+.msg-item { padding: 10px; border: 1px solid #eee; border-radius: 4px; margin-bottom: 8px; }
+.msg-item .msg-body { font-size: 14px; margin-bottom: 4px; }
+.msg-item .msg-meta { font-size: 12px; color: #999; }
+.msg-item .msg-actions { margin-top: 6px; }
+.empty-state { color: #999; text-align: center; padding: 20px; font-size: 14px; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 12px; margin: 2px; }
+.tag-info { background: #e6f7ff; color: #1890ff; }
+.tag-success { background: #f6ffed; color: #52c41a; }
+.tag-warning { background: #fffbe6; color: #faad14; }
+.list-panel { max-height: 200px; overflow-y: auto; }
+.list-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f5f5f5; font-size: 14px; }
+.list-item:last-child { border-bottom: none; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.mt-8 { margin-top: 8px; }
+.mb-8 { margin-bottom: 8px; }
+.ml-8 { margin-left: 8px; }
+.gap-8 { gap: 8px; }
+.hidden { display: none; }
+.toast { position: fixed; top: 20px; right: 20px; padding: 12px 20px; border-radius: 4px; color: white; font-size: 14px; z-index: 9999; max-width: 400px; }
+.toast-success { background: #52c41a; }
+.toast-error { background: #ff4d4f; }
+</style>
+</head>
+<body>
+
+<div class="header">
+    <h1>BitMQ 控制界面</h1>
+    <span id="statusBadge" class="tag tag-warning">检查中...</span>
+</div>
+
+<div class="container">
+    <!-- 状态 -->
+    <div class="card card-full status-bar">
+        <span class="status-dot offline" id="statusDot"></span>
+        <span id="statusText">正在检查 MQ 服务器连接...</span>
+        <button class="btn btn-primary btn-sm ml-8" onclick="checkStatus()">刷新</button>
+    </div>
+
+    <!-- 交换机管理 -->
+    <div class="card">
+        <h2>交换机管理</h2>
+        <div class="form-row">
+            <label>交换机名称</label>
+            <input type="text" id="exName" placeholder="如: exchange1">
+        </div>
+        <div class="form-row">
+            <label>类型</label>
+            <select id="exType">
+                <option value="FANOUT">FANOUT（广播）</option>
+                <option value="DIRECT">DIRECT（直接）</option>
+                <option value="TOPIC">TOPIC（主题）</option>
+            </select>
+        </div>
+        <div class="form-row">
+            <button class="btn btn-primary" onclick="declareExchange()">声明交换机</button>
+            <button class="btn btn-danger" onclick="deleteExchange()">删除交换机</button>
+        </div>
+        <div class="list-panel" id="exchangeList"></div>
+    </div>
+
+    <!-- 队列管理 -->
+    <div class="card">
+        <h2>队列管理</h2>
+        <div class="form-row">
+            <label>队列名称</label>
+            <input type="text" id="queueName" placeholder="如: queue1">
+        </div>
+        <div class="form-row">
+            <label><input type="checkbox" id="queueDurable" checked> 持久化</label>
+        </div>
+        <div class="form-row">
+            <button class="btn btn-primary" onclick="declareQueue()">声明队列</button>
+            <button class="btn btn-danger" onclick="deleteQueue()">删除队列</button>
+        </div>
+        <div class="list-panel" id="queueList"></div>
+    </div>
+
+    <!-- 绑定管理 -->
+    <div class="card">
+        <h2>绑定管理</h2>
+        <div class="form-row">
+            <label>交换机</label>
+            <input type="text" id="bindExchange" placeholder="交换机名">
+        </div>
+        <div class="form-row">
+            <label>队列</label>
+            <input type="text" id="bindQueue" placeholder="队列名">
+        </div>
+        <div class="form-row">
+            <label>Binding Key</label>
+            <input type="text" id="bindKey" placeholder="如: news.# (默认=队列名)">
+        </div>
+        <div class="form-row">
+            <button class="btn btn-primary" onclick="doBind()">绑定</button>
+            <button class="btn btn-warning" onclick="doUnbind()">解绑</button>
+        </div>
+    </div>
+
+    <!-- 发布消息 -->
+    <div class="card">
+        <h2>发布消息</h2>
+        <div class="form-row">
+            <label>交换机</label>
+            <input type="text" id="pubExchange" placeholder="交换机名">
+        </div>
+        <div class="form-row">
+            <label>Routing Key</label>
+            <input type="text" id="pubRoutingKey" placeholder="路由键（可选）">
+        </div>
+        <div class="form-row">
+            <label>消息体</label>
+            <textarea id="pubBody" placeholder="输入消息内容..."></textarea>
+        </div>
+        <div class="form-row">
+            <label>TTL（毫秒，0=不限）</label>
+            <input type="number" id="pubTtl" value="0" min="0">
+        </div>
+        <button class="btn btn-success" onclick="publishMessage()">发布消息</button>
+    </div>
+
+    <!-- 消费消息 -->
+    <div class="card card-full">
+        <div class="flex-between mb-8">
+            <h2 style="border:none;padding:0;margin:0;">消息消费</h2>
+            <div class="flex-between gap-8">
+                <input type="text" id="consumeQueue" placeholder="输入队列名" style="width:200px;">
+                <label style="font-size:13px;display:flex;align-items:center;gap:4px;">
+                    <input type="checkbox" id="consumeAutoAck"> 自动 ACK
+                </label>
+                <button class="btn btn-success btn-sm" id="consumeBtn" onclick="toggleConsume()">开始消费</button>
+                <button class="btn btn-primary btn-sm" onclick="fetchMessages()">刷新消息</button>
+            </div>
+        </div>
+        <div id="consumeStatus" class="empty-state">尚未开始消费</div>
+        <div class="msg-list" id="messageList"></div>
+    </div>
+</div>
+
+<script>
+// ======== 工具函数 ========
+function toast(msg, type='success') {
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+}
+
+function $(id) { return document.getElementById(id); }
+
+// ======== 状态检查 ========
+async function checkStatus() {
+    try {
+        const resp = await fetch('/api/status');
+        const data = await resp.json();
+        const dot = $('statusDot');
+        const text = $('statusText');
+        const badge = $('statusBadge');
+        if (data.connected) {
+            dot.className = 'status-dot online';
+            text.textContent = `已连接 MQ 服务器 (${data.host}:8086)`;
+            badge.textContent = '已连接';
+            badge.className = 'tag tag-success';
+        } else {
+            dot.className = 'status-dot offline';
+            text.textContent = '未连接 - ' + (data.error || '未知错误');
+            badge.textContent = '未连接';
+            badge.className = 'tag tag-warning';
+        }
+    } catch(e) {
+        $('statusDot').className = 'status-dot offline';
+        $('statusText').textContent = '检查失败: ' + e.message;
+        $('statusBadge').textContent = '错误';
+        $('statusBadge').className = 'tag tag-danger';
+    }
+}
+
+// ======== 交换机操作 ========
+async function declareExchange() {
+    const name = $('exName').value.trim();
+    if (!name) { toast('请输入交换机名称', 'error'); return; }
+    try {
+        const resp = await fetch('/api/exchange', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name, type: $('exType').value, durable: true})
+        });
+        const data = await resp.json();
+        if (data.ok) { toast('交换机 ' + name + ' 声明成功'); addExchangeToList(name); }
+        else { toast(data.error || '声明失败', 'error'); }
+    } catch(e) { toast('请求失败: ' + e.message, 'error'); }
+}
+
+async function deleteExchange() {
+    const name = $('exName').value.trim();
+    if (!name) { toast('请输入交换机名称', 'error'); return; }
+    if (!confirm('确定删除交换机 ' + name + ' ？')) return;
+    try {
+        const resp = await fetch('/api/exchange?name=' + encodeURIComponent(name), {method: 'DELETE'});
+        const data = await resp.json();
+        if (data.ok) { toast('交换机 ' + name + ' 已删除'); removeFromList('exchangeList', name); }
+        else { toast(data.error || '删除失败', 'error'); }
+    } catch(e) { toast('请求失败: ' + e.message, 'error'); }
+}
+
+function addExchangeToList(name) {
+    const list = $('exchangeList');
+    if (document.querySelector(`#exchangeList .list-item`)) {
+        const items = list.querySelectorAll('.list-item');
+        for (const item of items) {
+            if (item.dataset.name === name) return;
+        }
+    }
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.dataset.name = name;
+    div.innerHTML = `<span><span class="tag tag-info">交换机</span> ${name}</span>`;
+    list.appendChild(div);
+}
+
+// ======== 队列操作 ========
+async function declareQueue() {
+    const name = $('queueName').value.trim();
+    if (!name) { toast('请输入队列名称', 'error'); return; }
+    try {
+        const resp = await fetch('/api/queue', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name, durable: $('queueDurable').checked})
+        });
+        const data = await resp.json();
+        if (data.ok) { toast('队列 ' + name + ' 声明成功'); addQueueToList(name); }
+        else { toast(data.error || '声明失败', 'error'); }
+    } catch(e) { toast('请求失败: ' + e.message, 'error'); }
+}
+
+async function deleteQueue() {
+    const name = $('queueName').value.trim();
+    if (!name) { toast('请输入队列名称', 'error'); return; }
+    if (!confirm('确定删除队列 ' + name + ' ？')) return;
+    try {
+        const resp = await fetch('/api/queue?name=' + encodeURIComponent(name), {method: 'DELETE'});
+        const data = await resp.json();
+        if (data.ok) { toast('队列 ' + name + ' 已删除'); removeFromList('queueList', name); }
+        else { toast(data.error || '删除失败', 'error'); }
+    } catch(e) { toast('请求失败: ' + e.message, 'error'); }
+}
+
+function addQueueToList(name) {
+    const list = $('queueList');
+    const items = list.querySelectorAll('.list-item');
+    for (const item of items) {
+        if (item.dataset.name === name) return;
+    }
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.dataset.name = name;
+    div.innerHTML = `<span><span class="tag tag-success">队列</span> ${name}</span>`;
+    list.appendChild(div);
+}
+
+function removeFromList(listId, name) {
+    const list = $(listId);
+    const items = list.querySelectorAll('.list-item');
+    for (const item of items) {
+        if (item.dataset.name === name) { item.remove(); return; }
+    }
+}
+
+// ======== 绑定操作 ========
+async function doBind() {
+    const exchange = $('bindExchange').value.trim();
+    const queue = $('bindQueue').value.trim();
+    const key = $('bindKey').value.trim() || queue;
+    if (!exchange || !queue) { toast('请输入交换机和队列名', 'error'); return; }
+    try {
+        const resp = await fetch('/api/bind', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({exchange, queue, binding_key: key})
+        });
+        const data = await resp.json();
+        if (data.ok) toast(`绑定成功: ${exchange} -> ${queue} (key=${key})`);
+        else toast(data.error || '绑定失败', 'error');
+    } catch(e) { toast('请求失败: ' + e.message, 'error'); }
+}
+
+async function doUnbind() {
+    const exchange = $('bindExchange').value.trim();
+    const queue = $('bindQueue').value.trim();
+    if (!exchange || !queue) { toast('请输入交换机和队列名', 'error'); return; }
+    try {
+        const resp = await fetch('/api/unbind', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({exchange, queue})
+        });
+        const data = await resp.json();
+        if (data.ok) toast(`解绑成功: ${exchange} -> ${queue}`);
+        else toast(data.error || '解绑失败', 'error');
+    } catch(e) { toast('请求失败: ' + e.message, 'error'); }
+}
+
+// ======== 发布消息 ========
+async function publishMessage() {
+    const exchange = $('pubExchange').value.trim();
+    const body = $('pubBody').value.trim();
+    const routing_key = $('pubRoutingKey').value.trim();
+    const ttl = parseInt($('pubTtl').value) || 0;
+    if (!exchange) { toast('请输入交换机名', 'error'); return; }
+    if (!body) { toast('请输入消息体', 'error'); return; }
+    try {
+        const resp = await fetch('/api/publish', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({exchange, body, routing_key, ttl})
+        });
+        const data = await resp.json();
+        if (data.ok) {
+            toast('消息发布成功');
+            $('pubBody').value = '';
+        } else {
+            toast(data.error || '发布失败', 'error');
+        }
+    } catch(e) { toast('请求失败: ' + e.message, 'error'); }
+}
+
+// ======== 消费消息 ========
+let isConsuming = false;
+let pollTimer = null;
+
+async function toggleConsume() {
+    if (isConsuming) {
+        await stopConsume();
+    } else {
+        await startConsume();
+    }
+}
+
+async function startConsume() {
+    const queue = $('consumeQueue').value.trim();
+    if (!queue) { toast('请输入队列名', 'error'); return; }
+    const auto_ack = $('consumeAutoAck').checked;
+    try {
+        const resp = await fetch('/api/consume/start', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({queue_name: queue, auto_ack})
+        });
+        const data = await resp.json();
+        if (data.ok) {
+            isConsuming = true;
+            $('consumeBtn').textContent = '停止消费';
+            $('consumeBtn').className = 'btn btn-danger btn-sm';
+            $('consumeStatus').textContent = `正在消费队列: ${queue}`;
+            $('consumeStatus').className = '';
+            $('messageList').innerHTML = '';
+            toast(`开始消费: ${queue}`);
+            // 启动轮询
+            pollTimer = setInterval(fetchMessages, 2000);
+            // 立即拉取一次
+            setTimeout(fetchMessages, 500);
+        } else {
+            toast(data.error || '开始消费失败', 'error');
+        }
+    } catch(e) { toast('请求失败: ' + e.message, 'error'); }
+}
+
+async function stopConsume() {
+    try {
+        await fetch('/api/consume/stop', {method: 'POST'});
+    } catch(e) {}
+    isConsuming = false;
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    $('consumeBtn').textContent = '开始消费';
+    $('consumeBtn').className = 'btn btn-success btn-sm';
+    $('consumeStatus').textContent = '已停止消费';
+    $('consumeStatus').className = 'empty-state';
+    toast('已停止消费');
+}
+
+async function fetchMessages() {
+    try {
+        const resp = await fetch('/api/consume/messages');
+        const data = await resp.json();
+        if (data.ok && data.messages && data.messages.length > 0) {
+            for (const msg of data.messages) {
+                addMessageToList(msg);
+            }
+        }
+    } catch(e) {}
+}
+
+function addMessageToList(msg) {
+    const list = $('messageList');
+    const div = document.createElement('div');
+    div.className = 'msg-item';
+    div.dataset.messageId = msg.message_id;
+    div.innerHTML = `
+        <div class="msg-body">${escapeHtml(msg.body)}</div>
+        <div class="msg-meta">
+            consumer: ${msg.consumer_tag || '-'} |
+            routing_key: ${msg.routing_key || '-'} |
+            id: ${msg.message_id ? msg.message_id.substring(0, 8) + '...' : '-'}
+        </div>
+        <div class="msg-actions">
+            <button class="btn btn-primary btn-sm" onclick="ackMessage('${msg.message_id}')">ACK</button>
+        </div>
+    `;
+    list.appendChild(div);
+    list.scrollTop = list.scrollHeight;
+}
+
+async function ackMessage(messageId) {
+    if (!messageId) return;
+    const queue = $('consumeQueue').value.trim();
+    try {
+        const resp = await fetch('/api/consume/ack', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({message_id: messageId, queue_name: queue})
+        });
+        const data = await resp.json();
+        if (data.ok) {
+            toast('消息已确认');
+            // 从列表中移除
+            const items = $('messageList').querySelectorAll('.msg-item');
+            for (const item of items) {
+                if (item.dataset.messageId === messageId) {
+                    item.style.opacity = '0.3';
+                    item.querySelector('.msg-actions').innerHTML = '<span style="color:#52c41a;font-size:12px;">已确认</span>';
+                    break;
+                }
+            }
+        } else {
+            toast(data.error || 'ACK 失败', 'error');
+        }
+    } catch(e) { toast('请求失败: ' + e.message, 'error'); }
+}
+
+function escapeHtml(text) {
+    const d = document.createElement('div');
+    d.textContent = text;
+    return d.innerHTML;
+}
+
+// ======== 初始化 ========
+checkStatus();
+</script>
+</body>
+</html>
